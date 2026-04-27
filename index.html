@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moment Arm Visualizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #ffffff;
+      color: #1a1a1a;
+      padding: 20px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: #1a1a1a;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 8px;
+      margin-top: 18px;
+    }
+
+    /* Sliders */
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: #444;
+    }
+    .ctrl-row label { min-width: 130px; }
+    .ctrl-row input[type=range] { flex: 1; accent-color: #3B8BD4; }
+    .ctrl-row span.val {
+      min-width: 58px;
+      font-weight: 600;
+      color: #1a1a1a;
+      font-size: 14px;
+    }
+
+    /* Toggles */
+    .toggle-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: #555;
+      cursor: pointer;
+      user-select: none;
+    }
+    .tog {
+      position: relative;
+      width: 34px;
+      height: 19px;
+      border-radius: 10px;
+      background: #ccc;
+      transition: background .2s;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .tog:has(input:checked) { background: #3B8BD4; }
+    .tog input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      margin: 0;
+    }
+    .tog span {
+      position: absolute;
+      top: 2.5px;
+      left: 2.5px;
+      width: 14px;
+      height: 14px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform .2s;
+      pointer-events: none;
+      box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+    .tog:has(input:checked) span { transform: translateX(15px); }
+
+    /* Cards */
+    .problem-card {
+      background: #f5f7fa;
+      border: 1px solid #dde1e8;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 14px;
+      color: #1a1a1a;
+      margin-bottom: 10px;
+      line-height: 1.9;
+    }
+    .problem-card span.given { font-weight: 600; }
+
+    .eq-box {
+      background: #f5f7fa;
+      border: 1px solid #dde1e8;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 13px;
+      color: #444;
+      margin-bottom: 10px;
+      line-height: 1.9;
+    }
+    .eq-box b { color: #1a1a1a; }
+
+    /* SVG diagram */
+    #viz { display: block; margin: 0 0 10px; width: 100%; }
+
+    /* Answer section */
+    .answers-row {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .answer-block { display: flex; flex-direction: column; gap: 5px; }
+    .answer-block .field-label {
+      font-size: 13px;
+      color: #555;
+    }
+    .answer-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .answer-row input[type=number] {
+      width: 100px;
+      padding: 6px 10px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: #fff;
+      color: #1a1a1a;
+      font-size: 15px;
+    }
+    .answer-row input[type=number]:focus {
+      outline: none;
+      border-color: #3B8BD4;
+      box-shadow: 0 0 0 2px rgba(59,139,212,.15);
+    }
+    .unit { font-size: 14px; color: #666; }
+
+    /* Buttons */
+    .btn {
+      padding: 6px 14px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: #fff;
+      color: #1a1a1a;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn:hover { background: #f0f0f0; }
+
+    .dir-btns { display: flex; gap: 8px; }
+    .dir-btn {
+      padding: 6px 14px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: #fff;
+      color: #1a1a1a;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .dir-btn:hover { background: #f0f0f0; }
+    .dir-btn.selected-ccw {
+      background: #e6f4d7;
+      border-color: #6aaa2a;
+      color: #3a6b10;
+      font-weight: 600;
+    }
+    .dir-btn.selected-cw {
+      background: #fde8e8;
+      border-color: #d94040;
+      color: #922;
+      font-weight: 600;
+    }
+
+    .reveal-btn {
+      padding: 7px 18px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      background: #fff;
+      color: #1a1a1a;
+      font-size: 14px;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .reveal-btn:hover { background: #f0f0f0; }
+
+    /* Feedback */
+    .feedback {
+      font-size: 14px;
+      font-weight: 600;
+      padding: 3px 0;
+      min-height: 22px;
+    }
+    .feedback.correct { color: #3a7d0e; }
+    .feedback.wrong   { color: #b02020; }
+
+    /* Divider */
+    hr { border: none; border-top: 1px solid #e5e5e5; margin: 18px 0; }
+  </style>
+</head>
+<body>
+
+  <h2>Moment Arm Visualizer</h2>
+
+  <div class="section-label">Problem setup</div>
+  <div class="ctrl-row">
+    <label>Distance <b>d</b> (m)</label>
+    <input type="range" id="sl-d" min="0.5" max="3" step="0.1" value="2">
+    <span class="val" id="lbl-d">2.0 m</span>
+  </div>
+  <div class="ctrl-row">
+    <label>Angle <b>θ</b> (°)</label>
+    <input type="range" id="sl-t" min="1" max="359" step="1" value="55">
+    <span class="val" id="lbl-t">55°</span>
+  </div>
+  <div class="ctrl-row">
+    <label>Force <b>F</b> (N)</label>
+    <input type="range" id="sl-f" min="10" max="500" step="10" value="150">
+    <span class="val" id="lbl-f">150 N</span>
+  </div>
+
+  <div class="section-label" style="margin-top:10px;">Show / hide</div>
+  <div class="toggle-row">
+    <label class="toggle-label">
+      <span class="tog"><input type="checkbox" id="tog-loa"><span></span></span>
+      Line of action
+    </label>
+    <label class="toggle-label">
+      <span class="tog"><input type="checkbox" id="tog-ma"><span></span></span>
+      Moment arm (d⊥)
+    </label>
+    <label class="toggle-label">
+      <span class="tog"><input type="checkbox" id="tog-angle"><span></span></span>
+      θ on diagram
+    </label>
+    <label class="toggle-label">
+      <span class="tog"><input type="checkbox" id="tog-eq"><span></span></span>
+      Equations
+    </label>
+  </div>
+
+  <div id="eq-box" class="eq-box" style="display:none;">
+    <b>Moment arm (magnitude):</b> &nbsp; d<sub>⊥</sub> = d · |sin θ|<br>
+    <b>Torque magnitude:</b> &nbsp; |τ| = F · d<sub>⊥</sub><br>
+    <b>Torque sign:</b> &nbsp; CCW rotation = positive (+), &nbsp; CW rotation = negative (−)
+  </div>
+
+  <div class="problem-card" id="problem-card"></div>
+
+  <svg id="viz" viewBox="0 0 680 310" xmlns="http://www.w3.org/2000/svg"></svg>
+
+  <hr>
+
+  <div class="section-label" style="margin-top:0;">Your answers</div>
+  <div class="answers-row">
+
+    <div class="answer-block">
+      <div class="field-label">Moment arm magnitude d<sub>⊥</sub></div>
+      <div class="answer-row">
+        <input type="number" id="ans-ma" placeholder="0.000" step="0.001" min="0">
+        <span class="unit">m</span>
+        <button class="btn" onclick="checkMA()">Check</button>
+      </div>
+      <div class="feedback" id="fb-ma"></div>
+    </div>
+
+    <div class="answer-block">
+      <div class="field-label">Torque magnitude |τ|</div>
+      <div class="answer-row">
+        <input type="number" id="ans-tau" placeholder="0.00" step="0.01" min="0">
+        <span class="unit">N·m</span>
+        <button class="btn" onclick="checkTauMag()">Check</button>
+      </div>
+      <div class="feedback" id="fb-tau"></div>
+    </div>
+
+    <div class="answer-block">
+      <div class="field-label">Direction of rotation</div>
+      <div class="dir-btns">
+        <button class="dir-btn" id="btn-ccw" onclick="selectDir('ccw')">↺ CCW (+)</button>
+        <button class="dir-btn" id="btn-cw"  onclick="selectDir('cw')">↻ CW (−)</button>
+      </div>
+      <div style="margin-top:6px;">
+        <button class="btn" onclick="checkDir()">Check direction</button>
+      </div>
+      <div class="feedback" id="fb-dir"></div>
+    </div>
+
+  </div>
+
+  <button class="reveal-btn" onclick="revealAll()">Reveal all answers</button>
+
+<script>
+  const rad = deg => deg * Math.PI / 180;
+  const F_MIN = 10, F_MAX = 500, LEN_MIN = 30, LEN_MAX = 115;
+  const forceLen = F => LEN_MIN + (F - F_MIN) / (F_MAX - F_MIN) * (LEN_MAX - LEN_MIN);
+
+  const COLORS = {
+    bar:   '#3d3d3a',
+    muted: '#888',
+    force: '#D94040',
+    loa:   'rgba(217,64,64,0.28)',
+    ma:    '#2B7DC4',
+  };
+
+  let selectedDir = null;
+
+  function getVals() {
+    const d     = parseFloat(document.getElementById('sl-d').value);
+    const theta = parseFloat(document.getElementById('sl-t').value);
+    const F     = parseFloat(document.getElementById('sl-f').value);
+    const sinT  = Math.sin(rad(theta));
+    const ma    = d * Math.abs(sinT);
+    const tauMag  = F * ma;
+    const tauSign = sinT >= 0 ? 'ccw' : 'cw';
+    return { d, theta, F, ma, tauMag, tauSign, sinT };
+  }
+
+  function updateProblemCard() {
+    const { d, theta, F } = getVals();
+    document.getElementById('problem-card').innerHTML =
+      `Given: <span class="given">d = ${d.toFixed(1)} m</span>, &nbsp;
+       <span class="given">θ = ${theta}°</span> (from +x axis, CCW positive), &nbsp;
+       <span class="given">F = ${F} N</span><br>
+       Find: moment arm magnitude <b>d<sub>⊥</sub></b>, torque magnitude <b>|τ|</b>, and direction of rotation.`;
+  }
+
+  function selectDir(dir) {
+    selectedDir = dir;
+    document.getElementById('btn-ccw').className = 'dir-btn' + (dir === 'ccw' ? ' selected-ccw' : '');
+    document.getElementById('btn-cw').className  = 'dir-btn' + (dir === 'cw'  ? ' selected-cw'  : '');
+    document.getElementById('fb-dir').textContent = '';
+  }
+
+  function checkMA() {
+    const { ma } = getVals();
+    const ans = parseFloat(document.getElementById('ans-ma').value);
+    const fb  = document.getElementById('fb-ma');
+    if (isNaN(ans) || ans < 0) { fb.textContent = 'Enter a positive number.'; fb.className = 'feedback wrong'; return; }
+    if (Math.abs(ans - ma) <= 0.02) {
+      fb.textContent = `Correct! d⊥ = ${ma.toFixed(3)} m`;
+      fb.className = 'feedback correct';
+    } else {
+      fb.textContent = `Not quite. Hint: d⊥ = d · |sin θ|`;
+      fb.className = 'feedback wrong';
+    }
+  }
+
+  function checkTauMag() {
+    const { tauMag } = getVals();
+    const ans = parseFloat(document.getElementById('ans-tau').value);
+    const fb  = document.getElementById('fb-tau');
+    if (isNaN(ans) || ans < 0) { fb.textContent = 'Enter a positive number.'; fb.className = 'feedback wrong'; return; }
+    const tol = Math.max(tauMag * 0.01, 0.05);
+    if (Math.abs(ans - tauMag) <= tol) {
+      fb.textContent = `Correct! |τ| = ${tauMag.toFixed(2)} N·m`;
+      fb.className = 'feedback correct';
+    } else {
+      fb.textContent = `Not quite. |τ| = F · d⊥`;
+      fb.className = 'feedback wrong';
+    }
+  }
+
+  function checkDir() {
+    const { tauSign, sinT } = getVals();
+    const fb = document.getElementById('fb-dir');
+    if (!selectedDir) { fb.textContent = 'Select CCW or CW first.'; fb.className = 'feedback wrong'; return; }
+    if (Math.abs(sinT) < 0.015) {
+      fb.textContent = 'Force is nearly parallel to the bar — torque ≈ 0, no rotation.';
+      fb.className = 'feedback wrong';
+      return;
+    }
+    if (selectedDir === tauSign) {
+      fb.textContent = tauSign === 'ccw'
+        ? 'Correct! The force rotates the bar CCW (+).'
+        : 'Correct! The force rotates the bar CW (−).';
+      fb.className = 'feedback correct';
+    } else {
+      fb.textContent = 'Not quite. Which way would the bar rotate about the axis?';
+      fb.className = 'feedback wrong';
+    }
+  }
+
+  function revealAll() {
+    const { ma, tauMag, tauSign } = getVals();
+    document.getElementById('fb-ma').textContent  = `d⊥ = ${ma.toFixed(3)} m`;
+    document.getElementById('fb-ma').className    = 'feedback correct';
+    document.getElementById('fb-tau').textContent = `|τ| = ${tauMag.toFixed(2)} N·m`;
+    document.getElementById('fb-tau').className   = 'feedback correct';
+    document.getElementById('fb-dir').textContent = tauSign === 'ccw' ? 'CCW (+)' : 'CW (−)';
+    document.getElementById('fb-dir').className   = 'feedback correct';
+    selectDir(tauSign);
+    document.getElementById('tog-ma').checked = true;
+    draw();
+  }
+
+  function draw() {
+    const { d, theta, F, ma } = getVals();
+    const showLoa = document.getElementById('tog-loa').checked;
+    const showMa  = document.getElementById('tog-ma').checked;
+    const showAng = document.getElementById('tog-angle').checked;
+
+    const axisX = 90, barY = 180, scale = 112;
+    const appX  = axisX + d * scale, appY = barY;
+    const tRad  = rad(theta);
+    const fLen  = forceLen(F);
+    const fdx   =  Math.cos(tRad);
+    const fdy   = -Math.sin(tRad);
+    const ftX   = appX + fdx * fLen, ftY = appY + fdy * fLen;
+
+    const t2    = (axisX - appX)*fdx + (barY - appY)*fdy;
+    const footX = appX + t2 * fdx, footY = appY + t2 * fdy;
+
+    const ps   = 10;
+    const perp = [-fdy, fdx];
+    const ra1x = footX + perp[0]*ps, ra1y = footY + perp[1]*ps;
+    const ra2x = ra1x  + fdx*ps,     ra2y = ra1y  + fdy*ps;
+    const ra3x = footX + fdx*ps,     ra3y = footY + fdy*ps;
+
+    const loaExt    = 220;
+    const loaX1     = appX - fdx*loaExt, loaY1 = appY - fdy*loaExt;
+    const loaX2     = appX + fdx*loaExt, loaY2 = appY + fdy*loaExt;
+    const arcR      = 34;
+    const arcStartX = appX + arcR, arcStartY = appY;
+    const arcEndX   = appX + arcR * Math.cos(tRad);
+    const arcEndY   = appY - arcR * Math.sin(tRad);
+    const largeArc  = theta > 180 ? 1 : 0;
+    const barEnd    = axisX + 3.3 * scale;
+
+    let svg = `<defs>
+      <marker id="arr-f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="${COLORS.force}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="arr-ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="${COLORS.ma}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+      <marker id="arr-x" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M2 1L8 5L2 9" fill="none" stroke="${COLORS.muted}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </marker>
+    </defs>`;
+
+    // Ground hatch at axis
+    for (let i = 0; i < 5; i++) {
+      const gy = barY + 6 + i * 4.5;
+      svg += `<line x1="${axisX-9}" y1="${gy}" x2="${axisX+9}" y2="${gy+7}" stroke="${COLORS.muted}" stroke-width="0.9"/>`;
+    }
+    svg += `<line x1="${axisX-10}" y1="${barY+6}" x2="${axisX+10}" y2="${barY+6}" stroke="${COLORS.muted}" stroke-width="0.9"/>`;
+
+    // Bar
+    svg += `<line x1="${axisX}" y1="${barY}" x2="${barEnd}" y2="${barY}" stroke="${COLORS.bar}" stroke-width="5.5" stroke-linecap="round"/>`;
+
+    // Pivot
+    svg += `<circle cx="${axisX}" cy="${barY}" r="7" fill="none" stroke="${COLORS.bar}" stroke-width="1.8"/>`;
+    svg += `<circle cx="${axisX}" cy="${barY}" r="2.5" fill="${COLORS.bar}"/>`;
+
+    // d dimension line under bar
+    svg += `<line x1="${axisX+2}" y1="${barY+18}" x2="${appX-2}" y2="${barY+18}" stroke="${COLORS.muted}" stroke-width="0.7" stroke-dasharray="4 3"/>`;
+    svg += `<text x="${(axisX+appX)/2}" y="${barY+32}" text-anchor="middle" font-size="13" fill="${COLORS.muted}" font-family="-apple-system,sans-serif">d = ${d.toFixed(1)} m</text>`;
+
+    // Axis label
+    svg += `<text x="${axisX}" y="${barY-22}" text-anchor="middle" font-size="12" fill="${COLORS.muted}" font-family="-apple-system,sans-serif">Axis</text>`;
+
+    // +x reference arrow & angle arc
+    if (showAng) {
+      svg += `<line x1="${appX}" y1="${appY}" x2="${appX+46}" y2="${appY}" stroke="${COLORS.muted}" stroke-width="1" stroke-dasharray="5 3" marker-end="url(#arr-x)"/>`;
+      svg += `<text x="${appX+52}" y="${appY+4}" font-size="11" fill="${COLORS.muted}" font-family="-apple-system,sans-serif">+x</text>`;
+      svg += `<path d="M ${arcStartX} ${arcStartY} A ${arcR} ${arcR} 0 ${largeArc} 0 ${arcEndX} ${arcEndY}" fill="none" stroke="${COLORS.muted}" stroke-width="1.1" stroke-dasharray="3 3"/>`;
+      const midAngle = rad(theta / 2);
+      const labelR = arcR + 17;
+      svg += `<text x="${appX + labelR*Math.cos(midAngle)}" y="${appY - labelR*Math.sin(midAngle)}" text-anchor="middle" dominant-baseline="central" font-size="13" fill="${COLORS.muted}" font-family="-apple-system,sans-serif">θ=${theta}°</text>`;
+    }
+
+    // Line of action
+    if (showLoa) {
+      svg += `<line x1="${loaX1}" y1="${loaY1}" x2="${loaX2}" y2="${loaY2}" stroke="${COLORS.loa}" stroke-width="2" stroke-dasharray="8 5"/>`;
+      const anchor = fdx >= 0 ? 'start' : 'end';
+      const lx = appX + fdx*(loaExt-12), ly = appY + fdy*(loaExt-12);
+      svg += `<text x="${lx+(fdx>=0?4:-4)}" y="${ly-6}" font-size="11" fill="${COLORS.force}" opacity="0.8" font-family="-apple-system,sans-serif" text-anchor="${anchor}">Line of action</text>`;
+    }
+
+    // Moment arm line + right-angle marker + label
+    if (showMa && ma > 0.01) {
+      svg += `<line x1="${axisX}" y1="${barY}" x2="${footX}" y2="${footY}" stroke="${COLORS.ma}" stroke-width="2.2" stroke-dasharray="6 3" marker-end="url(#arr-ma)"/>`;
+      svg += `<polyline points="${ra1x},${ra1y} ${ra2x},${ra2y} ${ra3x},${ra3y}" fill="none" stroke="${COLORS.ma}" stroke-width="1.1" opacity="0.85"/>`;
+      const mlx  = (axisX + footX) / 2, mly = (barY + footY) / 2;
+      const maDX = footX - axisX, maDY = footY - barY;
+      const maLen = Math.sqrt(maDX*maDX + maDY*maDY) || 1;
+      const offX = -maDY / maLen * 19, offY = maDX / maLen * 19;
+      svg += `<text x="${mlx+offX-6}" y="${mly+offY}" text-anchor="middle" dominant-baseline="central" font-size="14" fill="${COLORS.ma}" font-family="-apple-system,sans-serif" font-weight="600">d</text>`;
+      svg += `<text x="${mlx+offX+5}" y="${mly+offY+5}" text-anchor="middle" dominant-baseline="central" font-size="10" fill="${COLORS.ma}" font-family="-apple-system,sans-serif" font-weight="600">⊥</text>`;
+    }
+
+    // Force arrow (length scaled to F)
+    svg += `<line x1="${appX}" y1="${appY}" x2="${ftX}" y2="${ftY}" stroke="${COLORS.force}" stroke-width="2.8" stroke-linecap="round" marker-end="url(#arr-f)"/>`;
+    svg += `<circle cx="${appX}" cy="${appY}" r="5" fill="${COLORS.force}" opacity="0.88"/>`;
+    svg += `<text x="${ftX+fdx*13}" y="${ftY+fdy*13}" text-anchor="middle" dominant-baseline="central" font-size="15" fill="${COLORS.force}" font-family="-apple-system,sans-serif" font-weight="700">F</text>`;
+
+    document.getElementById('viz').innerHTML = svg;
+  }
+
+  // Slider listeners
+  ['sl-d','sl-t','sl-f'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      document.getElementById('lbl-d').textContent = parseFloat(document.getElementById('sl-d').value).toFixed(1)+' m';
+      document.getElementById('lbl-t').textContent = document.getElementById('sl-t').value+'°';
+      document.getElementById('lbl-f').textContent = document.getElementById('sl-f').value+' N';
+      ['fb-ma','fb-tau','fb-dir'].forEach(fbId => { document.getElementById(fbId).textContent = ''; });
+      selectedDir = null;
+      document.getElementById('btn-ccw').className = 'dir-btn';
+      document.getElementById('btn-cw').className  = 'dir-btn';
+      updateProblemCard();
+      draw();
+    });
+  });
+
+  ['tog-loa','tog-ma','tog-angle'].forEach(id => {
+    document.getElementById(id).addEventListener('change', draw);
+  });
+
+  document.getElementById('tog-eq').addEventListener('change', function() {
+    document.getElementById('eq-box').style.display = this.checked ? 'block' : 'none';
+  });
+
+  document.getElementById('ans-ma').addEventListener('keydown',  e => { if(e.key==='Enter') checkMA(); });
+  document.getElementById('ans-tau').addEventListener('keydown', e => { if(e.key==='Enter') checkTauMag(); });
+
+  updateProblemCard();
+  draw();
+</script>
+</body>
+</html>
